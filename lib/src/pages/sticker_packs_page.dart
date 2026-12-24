@@ -63,7 +63,7 @@ class StickerPacksPageState extends State<StickerPacksPage> {
                 try {
                   await importPack(File(f.path!));
                   setState(() {});
-                } on Exception catch (e, st) {
+                } catch (e, st) {
                   Telemetry.error('ImportPack', 'No se pudo importar el pack', e, st);
                   if (!context.mounted) return;
                   showDialog(

@@ -8,6 +8,7 @@ import 'package:stickers/src/data/load_store.dart';
 import 'package:stickers/src/data/sticker.dart';
 import 'package:stickers/src/data/sticker_validator.dart';
 import 'package:stickers/src/globals.dart';
+import 'package:stickers/src/mejoras/importar_robusto.dart';
 import 'package:whatsapp_stickers_plus/whatsapp_stickers.dart';
 
 class StickerPack {
@@ -84,7 +85,7 @@ class StickerPack {
   /// Sube la versión del pack y lo guarda, para que WhatsApp reciba los cambios
   /// aunque se cierre la app justo después de editar.
   Future<void> onEdit() {
-    imageDataVersion = (int.parse(imageDataVersion) + 1).toString();
+    imageDataVersion = versionSiguiente(imageDataVersion);
     return savePacks(packs);
   }
 

@@ -25,4 +25,11 @@ void main() {
     expect(pack.imageDataVersion, "2");
     expect(versionEnDisco(), "2");
   });
+
+  test('onEdit no revienta con una versión no numérica importada', () async {
+    pack.imageDataVersion = "1.0";
+    await pack.onEdit();
+    expect(pack.imageDataVersion, "1");
+    expect(versionEnDisco(), "1");
+  });
 }

@@ -238,7 +238,7 @@ class StickersAppState extends State<StickersApp> {
       try {
         await importPack(File(media.attachments!.first!.path));
         if (context.mounted) setState(() {});
-      } on Exception catch (e, st) {
+      } catch (e, st) {
         Telemetry.error('ImportPack', 'No se pudo importar el pack compartido', e, st);
         if (mounted) {
           showDialog(
@@ -270,7 +270,20 @@ class StickersAppState extends State<StickersApp> {
     // Quick mode only knows how to make static stickers; animated media goes through the pack selector.
     if (widget.settingsController.quickMode && kind == MediaKind.image) {
       Telemetry.measure('quick_add',
-          () => _quickAdd(media, widget.settingsController.defaultTitle, widget.settingsController.defaultAuthor));
+              () => _quickAdd(media, widget.settingsController.defaultTitle, widget.settingsController.defaultAuthor))
+          .catchError((Object e, StackTrace st) {
+        Telemetry.error('QuickAdd', 'No se pudo añadir en modo rápido', e, st);
+        final ctx = navigatorKey.currentContext;
+        if (ctx != null && ctx.mounted) {
+          showDialog(
+            context: ctx,
+            builder: (_) => ErrorDialog(
+              title: AppLocalizations.of(ctx)!.couldntExportSticker,
+              message: e.toString(),
+            ),
+          );
+        }
+      });
       this.media = null;
     }
   }
