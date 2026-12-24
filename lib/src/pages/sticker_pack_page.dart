@@ -14,11 +14,9 @@ import 'package:stickers/src/dialogs/edit_pack_dialog.dart';
 import 'package:stickers/src/dialogs/edit_sticker_dialog.dart';
 import 'package:stickers/src/dialogs/error_dialog.dart';
 import 'package:stickers/src/globals.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stickers/src/media_router.dart';
 import 'package:stickers/src/mejoras/anadir_varios_stickers.dart';
 import 'package:stickers/src/mejoras/exportar_pack_robusto.dart';
-import 'package:stickers/src/mejoras/mejoras_flags.dart';
 import 'package:stickers/src/pages/default_page.dart';
 import 'package:stickers/src/util.dart';
 
@@ -35,26 +33,6 @@ class StickerPackPage extends StatefulWidget {
 }
 
 class StickerPackPageState extends State<StickerPackPage> {
-  bool _miniaturasResilientes = false;
-  bool _etiquetasAccesibles = false;
-  bool _anadirVarios = false;
-
-  @override
-  void initState() {
-    super.initState();
-    SharedPreferences.getInstance().then((prefs) {
-      final activo = MejorasFlags.isEnabled(prefs, MejorasFlags.miniaturasResilientes);
-      final etiquetas = MejorasFlags.isEnabled(prefs, MejorasFlags.etiquetasStickersAccesibles);
-      _anadirVarios = MejorasFlags.isEnabled(prefs, MejorasFlags.anadirVariosStickers);
-      if (mounted && (activo || etiquetas)) {
-        setState(() {
-          _miniaturasResilientes = activo;
-          _etiquetasAccesibles = etiquetas;
-        });
-      }
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
     return SafeArea(
@@ -82,27 +60,17 @@ class StickerPackPageState extends State<StickerPackPage> {
                       (value) async {
                         if (value == true) {
                           Telemetry.event('pack_deleted', {'stickers': widget.pack.stickers.length});
-                          final prefs = await SharedPreferences.getInstance();
-                          if (MejorasFlags.isEnabled(prefs, MejorasFlags.deshacerBorradoPack) && context.mounted) {
-                            final messenger = ScaffoldMessenger.of(context);
-                            Navigator.of(context).pop();
-                            borrarPackConDeshacer(
-                              messenger: messenger,
-                              lista: packs,
-                              pack: widget.pack,
-                              directorio: "$packsDir/${widget.pack.id}",
-                              guardar: () => savePacks(packs),
-                              refrescar: () => widget.deleteCallback(),
-                            );
-                            return;
-                          }
-                          packs.remove(widget.pack);
-                          widget.deleteCallback();
-                          if (context.mounted) {
-                            Navigator.of(context).pop();
-                          }
-                          Directory("$packsDir/${widget.pack.id}").delete(recursive: true);
-                          savePacks(packs);
+                          if (!context.mounted) return;
+                          final messenger = ScaffoldMessenger.of(context);
+                          Navigator.of(context).pop();
+                          borrarPackConDeshacer(
+                            messenger: messenger,
+                            lista: packs,
+                            pack: widget.pack,
+                            directorio: "$packsDir/${widget.pack.id}",
+                            guardar: () => savePacks(packs),
+                            refrescar: () => widget.deleteCallback(),
+                          );
                         }
                       },
                     );
@@ -141,7 +109,6 @@ class StickerPackPageState extends State<StickerPackPage> {
                             ),
                           ),
                         );
-                        if (!_etiquetasAccesibles) return addTile;
                         return Semantics(
                           button: true,
                           enabled: !disabled,
@@ -174,10 +141,8 @@ class StickerPackPageState extends State<StickerPackPage> {
                                 child: GestureDetector(
                                   child: Image.file(
                                     File(widget.pack.stickers[index].source),
-                                    errorBuilder: _miniaturasResilientes
-                                        ? (context, error, stackTrace) =>
-                                            const Center(child: Icon(Icons.broken_image, size: 40))
-                                        : null,
+                                    errorBuilder: (context, error, stackTrace) =>
+                                        const Center(child: Icon(Icons.broken_image, size: 40)),
                                   ),
                                   onTap: () {
                                     Telemetry.tap('pack.sticker');
@@ -191,7 +156,6 @@ class StickerPackPageState extends State<StickerPackPage> {
                                 ),
                               ),
                       );
-                      if (!_etiquetasAccesibles) return tile;
                       return Semantics(
                         button: true,
                         label: etiquetaSticker(index, widget.pack.stickers.length),
@@ -237,11 +201,6 @@ class StickerPackPageState extends State<StickerPackPage> {
                         icon: Icon(Icons.share),
                         onPressed: () async {
                           Telemetry.tap('pack.export');
-                          final prefs = await SharedPreferences.getInstance();
-                          if (!MejorasFlags.isEnabled(prefs, MejorasFlags.exportarPackRobusto)) {
-                            exportPack(widget.pack);
-                            return;
-                          }
                           if (!context.mounted) return;
                           final messenger = ScaffoldMessenger.of(context);
                           messenger.showSnackBar(const SnackBar(content: Text("Preparando la exportación…")));
@@ -291,7 +250,7 @@ class StickerPackPageState extends State<StickerPackPage> {
     try {
       // Images, GIFs and videos alike: the router picks the right pipeline and pack type.
       final plazas = plazasLibres(widget.pack.stickers.length);
-      if (_anadirVarios && plazas >= 2) {
+      if (plazas >= 2) {
         final medias = await ImagePicker().pickMultipleMedia(limit: plazas);
         if (medias.isEmpty || !mounted) return;
         final sel = recortarSeleccion(medias.map((m) => m.path).toList(), plazas);

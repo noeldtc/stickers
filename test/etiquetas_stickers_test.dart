@@ -1,5 +1,4 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stickers/src/mejoras/mejoras_flags.dart';
 import 'package:stickers/src/pages/sticker_pack_page.dart';
 
 void main() {
@@ -9,7 +8,4 @@ void main() {
     expect(etiquetaAnadirSticker(30), contains("no disponible"));
   });
 
-  test('la mejora está registrada', () {
-    expect(MejorasFlags.mejoras.map((m) => m.clave), contains(MejorasFlags.etiquetasStickersAccesibles));
-  });
 }

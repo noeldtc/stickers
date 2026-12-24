@@ -54,7 +54,7 @@ Uint8List? truncateAnimatedWebp(Uint8List b, {int maxMs = maxAnimationMs}) {
 }
 
 /// Returns a human-readable problem with the sticker file, or null if it looks valid.
-String? validateStickerFile(String path, {required bool animated, bool leerCabeceraSimple = false}) {
+String? validateStickerFile(String path, {required bool animated}) {
   final file = File(path);
   if (!file.existsSync()) return "file not found";
   final Uint8List b = file.readAsBytesSync();
@@ -87,7 +87,7 @@ String? validateStickerFile(String path, {required bool animated, bool leerCabec
     pos = body + size + (size & 1);
   }
 
-  if (leerCabeceraSimple && width == 0 && height == 0) {
+  if (width == 0 && height == 0) {
     final d = dimensionesWebp(b);
     if (d != null) {
       width = d.ancho;

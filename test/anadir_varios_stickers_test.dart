@@ -1,7 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stickers/src/mejoras/anadir_varios_stickers.dart';
-import 'package:stickers/src/mejoras/mejoras_flags.dart';
 
 void main() {
   test('recortarSeleccion', () {
@@ -64,10 +62,4 @@ void main() {
     expect(q, 0);
   });
 
-  test('flag registrado y apagado', () async {
-    SharedPreferences.setMockInitialValues({});
-    final prefs = await SharedPreferences.getInstance();
-    expect(MejorasFlags.mejoras.any((m) => m.clave == MejorasFlags.anadirVariosStickers), isTrue);
-    expect(MejorasFlags.isEnabled(prefs, MejorasFlags.anadirVariosStickers), isFalse);
-  });
 }

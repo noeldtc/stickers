@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:stickers/src/data/sticker.dart';
 import 'package:stickers/src/data/sticker_pack.dart';
 import 'package:stickers/src/mejoras/copiar_sticker_a_pack.dart';
-import 'package:stickers/src/mejoras/mejoras_flags.dart';
 
 StickerPack pack(String id, {bool animated = false, int n = 0}) => StickerPack(
     id, "a", id, List.generate(n, (i) => Sticker("x$i", ["😀"])), "1", animated);
@@ -13,10 +12,6 @@ void main() {
   late Directory dir;
   setUp(() => dir = Directory.systemTemp.createTempSync("copiar"));
   tearDown(() => dir.deleteSync(recursive: true));
-
-  test('registrada', () {
-    expect(MejorasFlags.mejoras.map((m) => m.clave), contains(MejorasFlags.copiarStickerAPack));
-  });
 
   test('destinos: excluye origen, otro tipo y llenos', () {
     final o = pack("o");

@@ -10,8 +10,6 @@ import 'package:stickers/src/globals.dart';
 import 'package:stickers/src/constants.dart';
 import 'package:stickers/src/data/load_store.dart';
 import 'package:stickers/src/mejoras/copiar_sticker_a_pack.dart';
-import 'package:stickers/src/mejoras/mejoras_flags.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 class EditStickerDialog extends StatefulWidget {
   final StickerPack pack;
@@ -27,32 +25,11 @@ class _EditStickerDialogState extends State<EditStickerDialog> {
   final formKey = GlobalKey<FormState>();
   final controller = TextEditingController();
   bool valid = true;
-  bool _confirmarBorrado = false;
-  bool _reordenar = false;
-  bool _comoIcono = false;
-  bool _compartir = false;
-  bool _copiar = false;
 
   @override
   void initState() {
     super.initState();
     controller.text = widget.pack.stickers[widget.index].emojis.join();
-    SharedPreferences.getInstance().then((prefs) {
-      final activo = MejorasFlags.isEnabled(prefs, MejorasFlags.confirmarBorradoSticker);
-      final reordenar = MejorasFlags.isEnabled(prefs, MejorasFlags.reordenarStickers);
-      final icono = MejorasFlags.isEnabled(prefs, MejorasFlags.stickerComoIcono);
-      final compartir = MejorasFlags.isEnabled(prefs, MejorasFlags.compartirSticker);
-      final copiar = MejorasFlags.isEnabled(prefs, MejorasFlags.copiarStickerAPack);
-      if (mounted && (activo || reordenar || icono || compartir || copiar)) {
-        setState(() {
-          _confirmarBorrado = activo;
-          _reordenar = reordenar;
-          _comoIcono = icono;
-          _compartir = compartir;
-          _copiar = copiar;
-        });
-      }
-    });
   }
 
   @override
@@ -78,8 +55,7 @@ class _EditStickerDialogState extends State<EditStickerDialog> {
                 child: Image.file(File(widget.pack.stickers[widget.index].source)),
               ),
             ),
-            if (_reordenar)
-              Row(
+                                      Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   IconButton(
@@ -97,8 +73,7 @@ class _EditStickerDialogState extends State<EditStickerDialog> {
                   ),
                 ],
               ),
-            if (_comoIcono)
-              Padding(
+                                      Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: TextButton.icon(
                   onPressed: _usarComoIcono,
@@ -106,8 +81,7 @@ class _EditStickerDialogState extends State<EditStickerDialog> {
                   label: const Text("Usar como icono del pack"),
                 ),
               ),
-            if (_compartir)
-              Padding(
+                                      Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: TextButton.icon(
                   onPressed: _compartirSticker,
@@ -115,8 +89,7 @@ class _EditStickerDialogState extends State<EditStickerDialog> {
                   label: const Text("Compartir sticker"),
                 ),
               ),
-            if (_copiar)
-              Padding(
+                                      Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: TextButton.icon(
                   onPressed: _copiarAOtroPack,
@@ -150,11 +123,9 @@ class _EditStickerDialogState extends State<EditStickerDialog> {
                         TextButton(
                           onPressed: () async {
                             Telemetry.tap('sticker.delete');
-                            if (_confirmarBorrado) {
-                              final ok = await showDialog<bool>(
-                                  context: context, builder: (_) => const ConfirmarBorradoStickerDialog());
-                              if (ok != true || !context.mounted) return;
-                            }
+                            final ok = await showDialog<bool>(
+                                context: context, builder: (_) => const ConfirmarBorradoStickerDialog());
+                            if (ok != true || !context.mounted) return;
                             Navigator.of(context).pop();
                             File(widget.pack.stickers[widget.index].source).delete();
                             widget.pack.stickers.removeAt(widget.index);

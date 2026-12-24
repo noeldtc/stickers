@@ -4,11 +4,9 @@ import 'dart:math';
 
 import 'package:extended_image/extended_image.dart';
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:image_editor/image_editor.dart';
 import 'package:stickers/src/dialogs/error_dialog.dart';
 import 'package:stickers/src/mejoras/ejecutor_unico.dart';
-import 'package:stickers/src/mejoras/mejoras_flags.dart';
-import 'package:stickers/src/mejoras/recorte_sin_perdidas.dart';
 import 'package:flutter/services.dart';
 import 'package:stickers/generated/intl/app_localizations.dart';
 import 'package:stickers/src/checker_painter.dart';
@@ -40,7 +38,6 @@ class _CropPageState extends State<CropPage> with TickerProviderStateMixin {
   final ImageEditorController _editorController = ImageEditorController();
 
   bool _previousPtrVal = false;
-  bool _conProgreso = false;
   bool _procesando = false;
   final _ejecutor = EjecutorUnico();
 
@@ -53,10 +50,6 @@ class _CropPageState extends State<CropPage> with TickerProviderStateMixin {
         parent: _maskColorController, curve: Curves.ease, reverseCurve: Curves.ease);
     anim.drive(tween);
     _maskColorController.addListener(_animationListener);
-    SharedPreferences.getInstance().then((prefs) {
-      final activo = MejorasFlags.isEnabled(prefs, MejorasFlags.recorteConProgreso);
-      if (mounted && activo) setState(() => _conProgreso = activo);
-    });
   }
 
   void _animationListener() {
@@ -71,12 +64,10 @@ class _CropPageState extends State<CropPage> with TickerProviderStateMixin {
   }
 
   Future<void> _recortar(ExtendedImageEditorState state) async {
-    final prefs = await SharedPreferences.getInstance();
-    final sinPerdidas = MejorasFlags.isEnabled(prefs, MejorasFlags.recorteSinPerdidas);
     final cropped = await cropSticker(state.getCropRect()!, state.rawImageData, widget.pack, widget.index,
         _editorController.rotateDegrees,
-        shape: _shape, formatoSalida: formatoIntermedioRecorte(sinPerdidas));
-    final output = await saveTemp(cropped, extension: extensionIntermedioRecorte(sinPerdidas));
+        shape: _shape, formatoSalida: const OutputFormat.png());
+    final output = await saveTemp(cropped, extension: "png");
     if (!mounted) return;
     Navigator.of(context).pushNamed(
       "/edit",
@@ -303,10 +294,6 @@ class _CropPageState extends State<CropPage> with TickerProviderStateMixin {
                                             child: Text("Yay 💗")),
                                       ],
                                     ));
-                            return;
-                          }
-                          if (!_conProgreso) {
-                            await _recortar(state);
                             return;
                           }
                           await _ejecutor.ejecutar(() async {

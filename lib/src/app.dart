@@ -4,9 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:share_handler/share_handler.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stickers/src/mejoras/aviso_modo_rapido.dart';
-import 'package:stickers/src/mejoras/mejoras_flags.dart';
 import 'package:stickers/generated/intl/app_localizations.dart';
 import 'package:stickers/src/data/load_store.dart';
 import 'package:stickers/src/data/sticker_pack.dart';
@@ -16,7 +14,6 @@ import 'package:stickers/src/globals.dart';
 import 'package:stickers/src/media_kind.dart';
 import 'package:stickers/src/pages/crop_page.dart';
 import 'package:stickers/src/pages/edit_page.dart';
-import 'package:stickers/src/mejoras/mejoras_page.dart';
 import 'package:stickers/src/pages/fonts_manager_page.dart';
 import 'package:stickers/src/pages/select_pack_page.dart';
 import 'package:stickers/src/pages/sticker_pack_page.dart';
@@ -164,8 +161,6 @@ class StickersAppState extends State<StickersApp> {
                 switch (routeSettings.name) {
                   case FontsManagerPage.routeName:
                     return FontsManagerPage();
-                  case MejorasPage.routeName:
-                    return const MejorasPage();
                   case SettingsPage.routeName:
                     return SettingsPage(controller: widget.settingsController);
                   case VideoCropPage.routeName:
@@ -307,10 +302,7 @@ class StickersAppState extends State<StickersApp> {
       }
     });
     if (!mounted) return;
-    final prefs = await SharedPreferences.getInstance();
-    final aviso = MejorasFlags.isEnabled(prefs, MejorasFlags.avisoModoRapidoPackIncompleto)
-        ? avisoPackIncompleto(pack.stickers.length)
-        : null;
+    final aviso = avisoPackIncompleto(pack.stickers.length);
     final ctx = navigatorKey.currentContext;
     if (aviso != null && ctx != null && ctx.mounted) {
       ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content: Text(aviso)));

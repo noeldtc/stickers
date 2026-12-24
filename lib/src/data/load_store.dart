@@ -8,23 +8,16 @@ import 'package:flutter/services.dart';
 import 'package:flutter_archive/flutter_archive.dart';
 import 'package:image_editor/image_editor.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stickers/src/constants.dart';
 import 'package:stickers/src/data/sticker.dart';
 import 'package:stickers/src/data/sticker_pack.dart';
 import 'package:stickers/src/globals.dart';
 import 'package:stickers/src/mejoras/exportar_pack_robusto.dart';
-import 'package:stickers/src/mejoras/mejoras_flags.dart';
 
-void savePacks(List<StickerPack> packs) async {
+Future<void> savePacks(List<StickerPack> packs) async {
   File output = File("$packsDir/packs.json");
   final contenido = jsonEncode(packs.map((pack) => pack.toJson()).toList());
-  final prefs = await SharedPreferences.getInstance();
-  if (MejorasFlags.isEnabled(prefs, MejorasFlags.packsAPruebaDeCortes)) {
-    await escribirPacksSeguro(output, contenido);
-    return;
-  }
-  output.writeAsString(contenido);
+  await escribirPacksSeguro(output, contenido);
 }
 
 Future<void> _colaEscritura = Future.value();
@@ -134,13 +127,10 @@ Future<void> _exportPack(StickerPack pack) async {
   await ZipFile.createFromDirectory(sourceDir: packDir, zipFile: zipFile);
 
   debugPrint("Exported to: ${zipFile.path} t=${sw.elapsedMilliseconds}ms");
-  final prefs = await SharedPreferences.getInstance();
-  if (MejorasFlags.isEnabled(prefs, MejorasFlags.exportarPackRobusto)) {
-    try {
-      await packDir.delete(recursive: true);
-    } catch (_) {}
-    await limpiarExportaciones(exportDir, conservarZip: zipFile);
-  }
+  try {
+    await packDir.delete(recursive: true);
+  } catch (_) {}
+  await limpiarExportaciones(exportDir, conservarZip: zipFile);
   SharePlus.instance.share(ShareParams(files: [XFile(zipFile.path)]));
 }
 
@@ -244,11 +234,7 @@ Future<void> _importPack(File f) async {
 Future<List<StickerPack>> getPacks() async {
   File input = File("$packsDir/packs.json");
   if (await input.exists()) {
-    final prefs = await SharedPreferences.getInstance();
-    if (MejorasFlags.isEnabled(prefs, MejorasFlags.packsAPruebaDeCortes)) {
-      return leerPacksSeguro(input);
-    }
-    return (jsonDecode(await input.readAsString()) as List).map((json) => StickerPack.fromJson(json)).toList();
+    return leerPacksSeguro(input);
   }
   return List.empty(growable: true);
 }

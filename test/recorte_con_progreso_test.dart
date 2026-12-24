@@ -1,9 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stickers/src/mejoras/ejecutor_unico.dart';
-import 'package:stickers/src/mejoras/mejoras_flags.dart';
 
 void main() {
   test('ignora la segunda llamada mientras hay una en marcha', () async {
@@ -29,12 +27,4 @@ void main() {
     expect(e.ocupado, isFalse);
   });
 
-  test('flag registrado y apagado por defecto', () async {
-    SharedPreferences.setMockInitialValues({});
-    final prefs = await SharedPreferences.getInstance();
-    expect(MejorasFlags.mejoras.any((m) => m.clave == MejorasFlags.recorteConProgreso), isTrue);
-    expect(MejorasFlags.isEnabled(prefs, MejorasFlags.recorteConProgreso), isFalse);
-    await MejorasFlags.setEnabled(prefs, MejorasFlags.recorteConProgreso, true);
-    expect(MejorasFlags.isEnabled(prefs, MejorasFlags.recorteConProgreso), isTrue);
-  });
 }

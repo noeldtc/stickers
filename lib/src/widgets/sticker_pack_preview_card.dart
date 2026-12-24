@@ -10,10 +10,8 @@ import 'package:stickers/src/data/load_store.dart';
 import 'package:stickers/src/data/sticker_pack.dart';
 import 'package:stickers/src/dialogs/delete_confirm_dialog.dart';
 import 'package:stickers/src/dialogs/edit_pack_dialog.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stickers/src/globals.dart';
 import 'package:stickers/src/mejoras/deshacer_borrado_pack.dart';
-import 'package:stickers/src/mejoras/mejoras_flags.dart';
 import 'package:stickers/src/pages/sticker_pack_page.dart';
 
 class StickerPackPreviewCard extends StatefulWidget {
@@ -27,25 +25,6 @@ class StickerPackPreviewCard extends StatefulWidget {
 }
 
 class _StickerPackPreviewCardState extends State<StickerPackPreviewCard> {
-  bool _resumen = false;
-  bool _duplicar = false;
-
-  @override
-  void initState() {
-    super.initState();
-    SharedPreferences.getInstance().then((prefs) {
-      if (!mounted) return;
-      final r = MejorasFlags.isEnabled(prefs, MejorasFlags.resumenStickersEnPacks);
-      final d = MejorasFlags.isEnabled(prefs, MejorasFlags.duplicarPackFlag);
-      if (r || d) {
-        setState(() {
-          _resumen = r;
-          _duplicar = d;
-        });
-      }
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
     final Color surface = ElevationOverlay.applySurfaceTint(
@@ -60,7 +39,9 @@ class _StickerPackPreviewCardState extends State<StickerPackPreviewCard> {
         closedColor: surface,
         openColor: Theme.of(context).colorScheme.surface,
         middleColor: surface,
-        closedShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        closedShape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+        ),
         closedBuilder: (context, action) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -68,88 +49,108 @@ class _StickerPackPreviewCardState extends State<StickerPackPreviewCard> {
               title: Text(widget.pack.title),
               subtitle: Opacity(
                 opacity: .8,
-                child: _resumen
-                    ? Text("${widget.pack.author}\n${resumenStickers(widget.pack.stickers.length)}")
-                    : Text(widget.pack.author),
+                child: Text(
+                  "${widget.pack.author}\n${resumenStickers(widget.pack.stickers.length)}",
+                ),
               ),
               leading: widget.pack.stickers.isEmpty
                   ? null
                   : Container(
-                      decoration: BoxDecoration(borderRadius: BorderRadius.circular(24), boxShadow: [
-                        BoxShadow(
-                          offset: Offset(1, 1),
-                          blurRadius: 3,
-                          color: Theme.of(context).brightness == Brightness.light ? Colors.black26 : Colors.black12,
-                        )
-                      ]),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(24),
+                        boxShadow: [
+                          BoxShadow(
+                            offset: Offset(1, 1),
+                            blurRadius: 3,
+                            color:
+                                Theme.of(context).brightness == Brightness.light
+                                ? Colors.black26
+                                : Colors.black12,
+                          ),
+                        ],
+                      ),
                       clipBehavior: Clip.antiAlias,
                       child: CustomPaint(
                         painter: CheckerPainter(context),
                         child: Image.file(
-                          File(widget.pack.trayIcon ?? widget.pack.stickers.first.source),
+                          File(
+                            widget.pack.trayIcon ??
+                                widget.pack.stickers.first.source,
+                          ),
                         ),
                       ),
                     ),
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (_duplicar)
-                    IconButton(
-                      tooltip: "Duplicar pack",
-                      icon: const Icon(Icons.copy),
-                      onPressed: () async {
-                        Telemetry.tap('card.duplicate');
-                        final messenger = ScaffoldMessenger.of(context);
-                        try {
-                          final copia = await Telemetry.measure('duplicate_pack', () => duplicarPack(widget.pack, packsDir));
-                          packs.add(copia);
-                          savePacks(packs);
-                          widget.deleteCallback();
-                          messenger.showSnackBar(SnackBar(content: Text("Creada «${copia.title}»")));
-                        } catch (e, st) {
-                          Telemetry.error('DuplicatePack', 'No se pudo duplicar', e, st);
-                          messenger.showSnackBar(const SnackBar(content: Text("No se pudo duplicar el pack")));
-                        }
-                      },
-                    ),
                   IconButton(
-                      tooltip: AppLocalizations.of(context)!.edit,
-                      icon: const Icon(Icons.edit),
-                      onPressed: () {
-                        Telemetry.tap('card.edit');
-                        showDialog(context: context, builder: (context) => EditPackDialog(widget.pack)).then(
-                          (_) => setState(() {}),
+                    tooltip: "Duplicar pack",
+                    icon: const Icon(Icons.copy),
+                    onPressed: () async {
+                      Telemetry.tap('card.duplicate');
+                      final messenger = ScaffoldMessenger.of(context);
+                      try {
+                        final copia = await Telemetry.measure(
+                          'duplicate_pack',
+                          () => duplicarPack(widget.pack, packsDir),
                         );
-                      }),
+                        packs.add(copia);
+                        savePacks(packs);
+                        widget.deleteCallback();
+                        messenger.showSnackBar(
+                          SnackBar(content: Text("Creada «${copia.title}»")),
+                        );
+                      } catch (e, st) {
+                        Telemetry.error(
+                          'DuplicatePack',
+                          'No se pudo duplicar',
+                          e,
+                          st,
+                        );
+                        messenger.showSnackBar(
+                          const SnackBar(
+                            content: Text("No se pudo duplicar el pack"),
+                          ),
+                        );
+                      }
+                    },
+                  ),
+                  IconButton(
+                    tooltip: AppLocalizations.of(context)!.edit,
+                    icon: const Icon(Icons.edit),
+                    onPressed: () {
+                      Telemetry.tap('card.edit');
+                      showDialog(
+                        context: context,
+                        builder: (context) => EditPackDialog(widget.pack),
+                      ).then((_) => setState(() {}));
+                    },
+                  ),
                   IconButton(
                     tooltip: AppLocalizations.of(context)!.delete,
                     icon: const Icon(Icons.delete),
                     onPressed: () {
                       Telemetry.tap('card.delete');
-                      showDialog<bool>(context: context, builder: (context) => DeleteConfirmDialog(widget.pack.title))
-                          .then(
-                        (value) async {
-                          if (value == true) {
-                            Telemetry.event('pack_deleted', {'stickers': widget.pack.stickers.length});
-                            final prefs = await SharedPreferences.getInstance();
-                            if (MejorasFlags.isEnabled(prefs, MejorasFlags.deshacerBorradoPack) && context.mounted) {
-                              borrarPackConDeshacer(
-                                messenger: ScaffoldMessenger.of(context),
-                                lista: packs,
-                                pack: widget.pack,
-                                directorio: "$packsDir/${widget.pack.id}",
-                                guardar: () => savePacks(packs),
-                                refrescar: () => widget.deleteCallback(),
-                              );
-                              return;
-                            }
-                            packs.remove(widget.pack);
-                            widget.deleteCallback();
-                            Directory("$packsDir/${widget.pack.id}").delete(recursive: true);
-                            savePacks(packs);
-                          }
-                        },
-                      );
+                      showDialog<bool>(
+                        context: context,
+                        builder: (context) =>
+                            DeleteConfirmDialog(widget.pack.title),
+                      ).then((value) async {
+                        if (value == true) {
+                          Telemetry.event('pack_deleted', {
+                            'stickers': widget.pack.stickers.length,
+                          });
+                          if (!context.mounted) return;
+                          borrarPackConDeshacer(
+                            messenger: ScaffoldMessenger.of(context),
+                            lista: packs,
+                            pack: widget.pack,
+                            directorio: "$packsDir/${widget.pack.id}",
+                            guardar: () => savePacks(packs),
+                            refrescar: () => widget.deleteCallback(),
+                          );
+                        }
+                      });
                     },
                   ),
                 ],
@@ -168,19 +169,25 @@ class _StickerPackPreviewCardState extends State<StickerPackPreviewCard> {
                     child: Container(
                       width: 84,
                       height: 84,
-                      decoration: BoxDecoration(borderRadius: BorderRadius.circular(defaultBorderRadius), boxShadow: [
-                        BoxShadow(
-                          offset: Offset(1, 1),
-                          blurRadius: 3,
-                          color: Theme.of(context).brightness == Brightness.light ? Colors.black26 : Colors.black12,
-                        )
-                      ]),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(
+                          defaultBorderRadius,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            offset: Offset(1, 1),
+                            blurRadius: 3,
+                            color:
+                                Theme.of(context).brightness == Brightness.light
+                                ? Colors.black26
+                                : Colors.black12,
+                          ),
+                        ],
+                      ),
                       clipBehavior: Clip.antiAlias,
                       child: CustomPaint(
                         painter: CheckerPainter(context),
-                        child: Image.file(
-                          File(sticker.source),
-                        ),
+                        child: Image.file(File(sticker.source)),
                       ),
                     ),
                   );
@@ -190,8 +197,11 @@ class _StickerPackPreviewCardState extends State<StickerPackPreviewCard> {
             ),
           ],
         ),
-        openBuilder: (BuildContext context, void Function({Object? returnValue}) action) =>
-            StickerPackPage(widget.pack, widget.deleteCallback),
+        openBuilder:
+            (
+              BuildContext context,
+              void Function({Object? returnValue}) action,
+            ) => StickerPackPage(widget.pack, widget.deleteCallback),
       ),
     );
   }
