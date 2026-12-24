@@ -5,7 +5,6 @@ import 'package:stickers/src/constants.dart';
 import 'package:stickers/src/data/sticker.dart';
 import 'package:stickers/src/data/sticker_pack.dart';
 import 'package:stickers/src/dialogs/edit_sticker_dialog.dart';
-import 'package:stickers/src/mejoras/mejoras_flags.dart';
 
 void main() {
   late Directory dir;
@@ -14,10 +13,6 @@ void main() {
     packsDir = dir.path;
   });
   tearDown(() => dir.deleteSync(recursive: true));
-
-  test('la mejora está registrada y apagada por defecto', () {
-    expect(MejorasFlags.mejoras.map((m) => m.clave), contains(MejorasFlags.stickerComoIcono));
-  });
 
   test('copia el sticker como icono del pack', () {
     final a = File("${dir.path}/a.webp")..writeAsStringSync("A");

@@ -1,11 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stickers/src/dialogs/edit_sticker_dialog.dart';
-import 'package:stickers/src/mejoras/mejoras_flags.dart';
 
 void main() {
-  test('la mejora está registrada', () {
-    expect(MejorasFlags.mejoras.map((m) => m.clave), contains(MejorasFlags.compartirSticker));
-  });
 
   test('tipo MIME según extensión', () {
     expect(mimeTypeSticker("/a/b/s.webp"), "image/webp");

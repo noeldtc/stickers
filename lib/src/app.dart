@@ -4,9 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:share_handler/share_handler.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stickers/src/mejoras/aviso_modo_rapido.dart';
-import 'package:stickers/src/mejoras/mejoras_flags.dart';
 import 'package:stickers/generated/intl/app_localizations.dart';
 import 'package:stickers/src/data/load_store.dart';
 import 'package:stickers/src/data/sticker_pack.dart';
@@ -16,7 +14,6 @@ import 'package:stickers/src/globals.dart';
 import 'package:stickers/src/media_kind.dart';
 import 'package:stickers/src/pages/crop_page.dart';
 import 'package:stickers/src/pages/edit_page.dart';
-import 'package:stickers/src/mejoras/mejoras_page.dart';
 import 'package:stickers/src/pages/fonts_manager_page.dart';
 import 'package:stickers/src/pages/select_pack_page.dart';
 import 'package:stickers/src/pages/sticker_pack_page.dart';
@@ -164,8 +161,6 @@ class StickersAppState extends State<StickersApp> {
                 switch (routeSettings.name) {
                   case FontsManagerPage.routeName:
                     return FontsManagerPage();
-                  case MejorasPage.routeName:
-                    return const MejorasPage();
                   case SettingsPage.routeName:
                     return SettingsPage(controller: widget.settingsController);
                   case VideoCropPage.routeName:
@@ -243,7 +238,7 @@ class StickersAppState extends State<StickersApp> {
       try {
         await importPack(File(media.attachments!.first!.path));
         if (context.mounted) setState(() {});
-      } on Exception catch (e, st) {
+      } catch (e, st) {
         Telemetry.error('ImportPack', 'No se pudo importar el pack compartido', e, st);
         if (mounted) {
           showDialog(
@@ -275,7 +270,20 @@ class StickersAppState extends State<StickersApp> {
     // Quick mode only knows how to make static stickers; animated media goes through the pack selector.
     if (widget.settingsController.quickMode && kind == MediaKind.image) {
       Telemetry.measure('quick_add',
-          () => _quickAdd(media, widget.settingsController.defaultTitle, widget.settingsController.defaultAuthor));
+              () => _quickAdd(media, widget.settingsController.defaultTitle, widget.settingsController.defaultAuthor))
+          .catchError((Object e, StackTrace st) {
+        Telemetry.error('QuickAdd', 'No se pudo añadir en modo rápido', e, st);
+        final ctx = navigatorKey.currentContext;
+        if (ctx != null && ctx.mounted) {
+          showDialog(
+            context: ctx,
+            builder: (_) => ErrorDialog(
+              title: AppLocalizations.of(ctx)!.couldntExportSticker,
+              message: e.toString(),
+            ),
+          );
+        }
+      });
       this.media = null;
     }
   }
@@ -307,10 +315,7 @@ class StickersAppState extends State<StickersApp> {
       }
     });
     if (!mounted) return;
-    final prefs = await SharedPreferences.getInstance();
-    final aviso = MejorasFlags.isEnabled(prefs, MejorasFlags.avisoModoRapidoPackIncompleto)
-        ? avisoPackIncompleto(pack.stickers.length)
-        : null;
+    final aviso = avisoPackIncompleto(pack.stickers.length);
     final ctx = navigatorKey.currentContext;
     if (aviso != null && ctx != null && ctx.mounted) {
       ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content: Text(aviso)));

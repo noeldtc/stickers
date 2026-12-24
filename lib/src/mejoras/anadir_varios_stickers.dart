@@ -1,4 +1,4 @@
-/// Lógica pura para añadir varios stickers seguidos (flag anadir_varios_stickers).
+/// Lógica pura para añadir varios stickers seguidos.
 int plazasLibres(int actuales, {int max = 30}) => actuales >= max ? 0 : max - actuales;
 
 ({List<String> aceptados, int omitidos}) recortarSeleccion(List<String> rutas, int plazas) {

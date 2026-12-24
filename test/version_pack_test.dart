@@ -2,11 +2,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stickers/src/data/sticker_pack.dart';
 import 'package:stickers/src/constants.dart';
 import 'package:stickers/src/globals.dart';
-import 'package:stickers/src/mejoras/mejoras_flags.dart';
 
 void main() {
   late Directory dir;
@@ -22,17 +20,16 @@ void main() {
 
   String versionEnDisco() => (jsonDecode(File("${dir.path}/packs.json").readAsStringSync()) as List).first["imageDataVersion"];
 
-  test('con el flag activo la versión nueva llega al disco', () async {
-    SharedPreferences.setMockInitialValues({"${MejorasFlags.prefijo}${MejorasFlags.versionPackPersistente}": true});
-    pack.imageDataVersion = "2"; // lo que hace onEdit tras guardar
-    await pack.persistirVersion();
+  test('onEdit guarda en disco la versión ya incrementada', () async {
+    await pack.onEdit();
+    expect(pack.imageDataVersion, "2");
     expect(versionEnDisco(), "2");
   });
 
-  test('con el flag apagado no escribe nada', () async {
-    SharedPreferences.setMockInitialValues({});
-    pack.imageDataVersion = "2";
-    await pack.persistirVersion();
-    expect(File("${dir.path}/packs.json").existsSync(), isFalse);
+  test('onEdit no revienta con una versión no numérica importada', () async {
+    pack.imageDataVersion = "1.0";
+    await pack.onEdit();
+    expect(pack.imageDataVersion, "1");
+    expect(versionEnDisco(), "1");
   });
 }

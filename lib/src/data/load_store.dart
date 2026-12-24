@@ -1,4 +1,5 @@
 import 'package:stickers/src/telemetry/telemetry.dart';
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -8,23 +9,17 @@ import 'package:flutter/services.dart';
 import 'package:flutter_archive/flutter_archive.dart';
 import 'package:image_editor/image_editor.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stickers/src/constants.dart';
 import 'package:stickers/src/data/sticker.dart';
 import 'package:stickers/src/data/sticker_pack.dart';
 import 'package:stickers/src/globals.dart';
 import 'package:stickers/src/mejoras/exportar_pack_robusto.dart';
-import 'package:stickers/src/mejoras/mejoras_flags.dart';
+import 'package:stickers/src/mejoras/importar_robusto.dart';
 
-void savePacks(List<StickerPack> packs) async {
+Future<void> savePacks(List<StickerPack> packs) async {
   File output = File("$packsDir/packs.json");
   final contenido = jsonEncode(packs.map((pack) => pack.toJson()).toList());
-  final prefs = await SharedPreferences.getInstance();
-  if (MejorasFlags.isEnabled(prefs, MejorasFlags.packsAPruebaDeCortes)) {
-    await escribirPacksSeguro(output, contenido);
-    return;
-  }
-  output.writeAsString(contenido);
+  await escribirPacksSeguro(output, contenido);
 }
 
 Future<void> _colaEscritura = Future.value();
@@ -134,13 +129,10 @@ Future<void> _exportPack(StickerPack pack) async {
   await ZipFile.createFromDirectory(sourceDir: packDir, zipFile: zipFile);
 
   debugPrint("Exported to: ${zipFile.path} t=${sw.elapsedMilliseconds}ms");
-  final prefs = await SharedPreferences.getInstance();
-  if (MejorasFlags.isEnabled(prefs, MejorasFlags.exportarPackRobusto)) {
-    try {
-      await packDir.delete(recursive: true);
-    } catch (_) {}
-    await limpiarExportaciones(exportDir, conservarZip: zipFile);
-  }
+  try {
+    await packDir.delete(recursive: true);
+  } catch (_) {}
+  await limpiarExportaciones(exportDir, conservarZip: zipFile);
   SharePlus.instance.share(ShareParams(files: [XFile(zipFile.path)]));
 }
 
@@ -160,7 +152,7 @@ Future<void> _importPack(File f) async {
 
   switch (f.path.split(".").last.toLowerCase()) {
     case "wastickers":
-      final dirContents = unzipDir.listSync();
+      final dirContents = ordenarPorNombre(unzipDir.listSync());
       final pack = StickerPack(
           (await File("${unzipDir.path}title.txt").readAsString()).replaceAll("\n", ""),
           (await File("${unzipDir.path}author.txt").readAsString()).replaceAll("\n", ""),
@@ -179,25 +171,7 @@ Future<void> _importPack(File f) async {
       final dirs = unzipDir.listSync().whereType<Directory>();
       for (final dir in dirs) {
         final json = jsonDecode(File("${dir.path}/contents.json").readAsStringSync());
-        for (final packJson in json["sticker_packs"]) {
-          final pack = StickerPack(
-            packJson["name"],
-            packJson["publisher"],
-            packJson["identifier"],
-            (packJson["stickers"] as List)
-                .map((sticker) => Sticker(
-                      "${dir.path}/${sticker["image_file"]}",
-                      (sticker["emojis"] as List).isEmpty ? ["❤"] : sticker["emojis"],
-                    ))
-                .toList(),
-            packJson["image_data_version"],
-            packJson["animated_sticker_pack"],
-            publisherWebsite: packJson["publisher_website"],
-            licenseAgreementWebsite: packJson["license_agreement_website"],
-            privacyPolicyWebsite: packJson["privacy_policy_website"],
-          );
-          packsToAdd.add(pack);
-        }
+        packsToAdd.addAll(parsearStickify(Map<String, dynamic>.from(json as Map), dir.path));
       }
       break;
     default:
@@ -214,41 +188,53 @@ Future<void> _importPack(File f) async {
   }
   debugPrint("Parse t=${sw.elapsedMilliseconds}ms");
 
-  for (final pack in packsToAdd) {
-    while (packs.where((p) => p.id == pack.id).isNotEmpty) {
-      pack.id = "${pack.id}_";
-    }
-    await Directory("$packsDir/${pack.id}").create(recursive: true);
+  final anadidos = <StickerPack>[];
+  try {
+    for (final pack in packsToAdd) {
+      while (packs.where((p) => p.id == pack.id).isNotEmpty || anadidos.any((p) => p.id == pack.id)) {
+        pack.id = "${pack.id}_";
+      }
+      await Directory("$packsDir/${pack.id}").create(recursive: true);
+      anadidos.add(pack);
 
-    for (var i = 0; i < pack.stickers.length; i++) {
-      await File(pack.stickers[i].source).copy("$packsDir/${pack.id}/imported_$i.webp");
-      pack.stickers[i].source = File("$packsDir/${pack.id}/imported_$i.webp").path;
+      for (var i = 0; i < pack.stickers.length; i++) {
+        await File(pack.stickers[i].source).copy("$packsDir/${pack.id}/imported_$i.webp");
+        pack.stickers[i].source = File("$packsDir/${pack.id}/imported_$i.webp").path;
+      }
+      if (pack.trayIcon != null) {
+        await File("${pack.trayIcon}").copy("$packsDir/${pack.id}/imported_tray.webp");
+        pack.trayIcon = File("$packsDir/${pack.id}/imported_tray.webp").path;
+      }
+      debugPrint("[${pack.id}] Copy t=${sw.elapsedMilliseconds}ms");
     }
-    if (pack.trayIcon != null) {
-      await File("${pack.trayIcon}").copy("$packsDir/${pack.id}/imported_tray.webp");
-      pack.trayIcon = File("$packsDir/${pack.id}/imported_tray.webp").path;
+  } catch (_) {
+    // Importación a medias: no dejar carpetas huérfanas.
+    for (final pack in anadidos) {
+      try {
+        await Directory("$packsDir/${pack.id}").delete(recursive: true);
+      } catch (_) {}
     }
-    debugPrint("[${pack.id}] Copy t=${sw.elapsedMilliseconds}ms");
-    packs.add(pack);
+    try {
+      await unzipDir.delete(recursive: true);
+    } catch (_) {}
+    rethrow;
   }
+  packs.addAll(anadidos);
 
-  // Clean up - even if the same files are imported again, they are copied again so there's no point in caching them
-  // There is no await here since we don't need to wait
-  // until the deletion of the temporary folder is complete to move on
-  unzipDir.delete(recursive: true);
-  f.parent.delete(recursive: true);
+  // Limpieza: los ficheros se copian otra vez al importar, así que no hay motivo para cachearlos.
+  try {
+    await unzipDir.delete(recursive: true);
+  } catch (_) {}
+  // Nunca se borra la carpeta que contiene el fichero: puede ser la caché raíz de la app.
+  await limpiarOrigenImportado(f);
 
-  savePacks(packs);
+  await savePacks(packs);
 }
 
 Future<List<StickerPack>> getPacks() async {
   File input = File("$packsDir/packs.json");
   if (await input.exists()) {
-    final prefs = await SharedPreferences.getInstance();
-    if (MejorasFlags.isEnabled(prefs, MejorasFlags.packsAPruebaDeCortes)) {
-      return leerPacksSeguro(input);
-    }
-    return (jsonDecode(await input.readAsString()) as List).map((json) => StickerPack.fromJson(json)).toList();
+    return leerPacksSeguro(input);
   }
   return List.empty(growable: true);
 }
@@ -375,7 +361,7 @@ void addToPack(StickerPack pack, int index, Uint8List data) {
   Telemetry.event(index == 30 ? 'tray_icon_set' : 'sticker_added', {'animated': pack.animated, 'bytes': data.length});
   // Clear media cache after importing a sticker
   print("Clearing media cache");
-  Directory(mediaCacheDir).list().listen((entry) => entry.delete());
+  unawaited(limpiarCacheMedios(mediaCacheDir));
 }
 
 Future<File> saveTemp(Uint8List data, {String extension = "webp"}) async {

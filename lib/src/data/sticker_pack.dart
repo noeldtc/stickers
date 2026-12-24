@@ -1,5 +1,4 @@
 import 'package:stickers/src/telemetry/telemetry.dart';
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -8,9 +7,8 @@ import 'package:stickers/src/constants.dart';
 import 'package:stickers/src/data/load_store.dart';
 import 'package:stickers/src/data/sticker.dart';
 import 'package:stickers/src/data/sticker_validator.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stickers/src/globals.dart';
-import 'package:stickers/src/mejoras/mejoras_flags.dart';
+import 'package:stickers/src/mejoras/importar_robusto.dart';
 import 'package:whatsapp_stickers_plus/whatsapp_stickers.dart';
 
 class StickerPack {
@@ -46,10 +44,8 @@ class StickerPack {
 
     // WhatsApp only answers "handleStickerPackPreviewResult/failed"; name the offending sticker instead.
     final problems = <String>[];
-    final prefsValidacion = await SharedPreferences.getInstance();
-    final cabeceraSimple = MejorasFlags.isEnabled(prefsValidacion, MejorasFlags.validarWebpSinTransparencia);
     for (var i = 0; i < stickers.length; i++) {
-      final p = validateStickerFile(stickers[i].source, animated: animated, leerCabeceraSimple: cabeceraSimple);
+      final p = validateStickerFile(stickers[i].source, animated: animated);
       if (p != null) problems.add("Sticker ${i + 1} (${stickers[i].source.split(RegExp(r'[\\/]')).last}): $p");
     }
     if (stickers.length < 3 || stickers.length > 30) {
@@ -86,19 +82,11 @@ class StickerPack {
     await stickerPack.sendToWhatsApp();
   }
 
-  void onEdit() {
-    savePacks(packs);
-    imageDataVersion = (int.parse(imageDataVersion) + 1).toString();
-    persistirVersion();
-  }
-
-  /// Mejora: onEdit() guardaba packs.json ANTES de subir imageDataVersion, de modo que la
-  /// versión nueva no llegaba al disco hasta el siguiente guardado y, si se cerraba la app,
-  /// WhatsApp veía la versión antigua y no actualizaba el pack. Con el flag se guarda de nuevo.
-  Future<void> persistirVersion() async {
-    final prefs = await SharedPreferences.getInstance();
-    if (!MejorasFlags.isEnabled(prefs, MejorasFlags.versionPackPersistente)) return;
-    await File("$packsDir/packs.json").writeAsString(jsonEncode(packs.map((p) => p.toJson()).toList()));
+  /// Sube la versión del pack y lo guarda, para que WhatsApp reciba los cambios
+  /// aunque se cierre la app justo después de editar.
+  Future<void> onEdit() {
+    imageDataVersion = versionSiguiente(imageDataVersion);
+    return savePacks(packs);
   }
 
   Map<String, Object?> toJson() {

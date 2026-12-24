@@ -4,7 +4,6 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stickers/src/data/load_store.dart';
 import 'package:stickers/src/data/sticker_pack.dart';
-import 'package:stickers/src/mejoras/mejoras_flags.dart';
 
 void main() {
   late Directory dir;
@@ -16,10 +15,6 @@ void main() {
   tearDown(() => dir.deleteSync(recursive: true));
 
   String json(String id) => jsonEncode([StickerPack("t", "a", id, [], "1", false).toJson()]);
-
-  test('la mejora está registrada', () {
-    expect(MejorasFlags.mejoras.map((m) => m.clave), contains(MejorasFlags.packsAPruebaDeCortes));
-  });
 
   test('escribe y deja copia de la versión anterior', () async {
     await escribirPacksSeguro(f, json("a"));

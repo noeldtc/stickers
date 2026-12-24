@@ -2,10 +2,8 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stickers/src/data/sticker_pack.dart';
 import 'package:stickers/src/mejoras/exportar_pack_robusto.dart';
-import 'package:stickers/src/mejoras/mejoras_flags.dart';
 
 void main() {
   final pack = StickerPack("t", "a", "id", [], "1", false);
@@ -45,10 +43,4 @@ void main() {
     expect(n, 1);
   });
 
-  test('flag apagado por defecto', () async {
-    SharedPreferences.setMockInitialValues({});
-    final prefs = await SharedPreferences.getInstance();
-    expect(MejorasFlags.isEnabled(prefs, MejorasFlags.exportarPackRobusto), false);
-    expect(MejorasFlags.mejoras.any((m) => m.clave == MejorasFlags.exportarPackRobusto), true);
-  });
 }

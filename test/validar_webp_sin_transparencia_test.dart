@@ -2,9 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stickers/src/data/sticker_validator.dart';
-import 'package:stickers/src/mejoras/mejoras_flags.dart';
 
 Uint8List webp(String tag, List<int> body) {
   final b = BytesBuilder();
@@ -37,38 +35,29 @@ void main() {
     return f.path;
   }
 
-  test("lossy simple 512x512: regresión sin flag, válido con flag", () {
+  test("lossy simple 512x512 válido", () {
     final p = ruta(webp('VP8 ', vp8(512, 512)));
-    expect(validateStickerFile(p, animated: false), contains("0x0"));
-    expect(validateStickerFile(p, animated: false, leerCabeceraSimple: true), isNull);
+    expect(validateStickerFile(p, animated: false), isNull);
   });
 
-  test("lossless simple 512x512 válido con flag", () {
+  test("lossless simple 512x512 válido", () {
     final p = ruta(webp('VP8L', vp8l(512, 512)));
-    expect(validateStickerFile(p, animated: false, leerCabeceraSimple: true), isNull);
+    expect(validateStickerFile(p, animated: false), isNull);
   });
 
-  test("VP8X 512x512 sigue válido con el flag apagado y encendido", () {
+  test("VP8X 512x512 sigue válido", () {
     // flags, 3 bytes reservados, ancho-1 y alto-1 en 24 bits little-endian (511 = 0x01FF).
     final p = ruta(webp('VP8X', [0, 0, 0, 0, 0xff, 0x01, 0, 0xff, 0x01, 0]));
     expect(validateStickerFile(p, animated: false), isNull);
-    expect(validateStickerFile(p, animated: false, leerCabeceraSimple: true), isNull);
   });
 
   test("tamaño incorrecto sigue rechazado", () {
     final p = ruta(webp('VP8 ', vp8(100, 100)));
-    expect(validateStickerFile(p, animated: false, leerCabeceraSimple: true), contains("100x100"));
+    expect(validateStickerFile(p, animated: false), contains("100x100"));
   });
 
   test("no WebP o truncado no lanza", () {
     expect(dimensionesWebp(Uint8List.fromList([1, 2, 3])), isNull);
     expect(dimensionesWebp(webp('VP8 ', [0, 0])), isNull);
-  });
-
-  test("flag apagado por defecto", () async {
-    SharedPreferences.setMockInitialValues({});
-    final prefs = await SharedPreferences.getInstance();
-    expect(MejorasFlags.isEnabled(prefs, MejorasFlags.validarWebpSinTransparencia), isFalse);
-    expect(MejorasFlags.mejoras.any((m) => m.clave == MejorasFlags.validarWebpSinTransparencia), isTrue);
   });
 }
