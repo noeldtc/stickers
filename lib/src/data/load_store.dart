@@ -299,20 +299,29 @@ Future<Uint8List> _cropSticker(
   // Apply crop then scale then put on 512x512 transparent image in center
 
   final crop = ImageEditorOption();
+  if (!cropRect.left.isFinite ||
+      !cropRect.top.isFinite ||
+      !cropRect.width.isFinite ||
+      !cropRect.height.isFinite ||
+      cropRect.width <= 0 ||
+      cropRect.height <= 0) {
+    throw ArgumentError('Área de recorte inválida: $cropRect');
+  }
   Size oldSize = cropRect.size;
-  crop.addOption(RotateOption(rotation.toInt()));
+  final safeRotation = rotation.isFinite ? rotation.toInt() : 0;
+  crop.addOption(RotateOption(safeRotation));
   crop.addOption(ClipOption.fromRect(cropRect));
   Size newSize;
   // Make the longest border exactly 512 pixels wide, preserving aspect ratio
   if (oldSize.height > oldSize.width) {
-    newSize = Size(oldSize.width * 512 / oldSize.height, 512);
+    newSize = Size((oldSize.width * 512 / oldSize.height).clamp(1.0, 512.0), 512);
   } else {
-    newSize = Size(512, oldSize.height * 512 / oldSize.width);
+    newSize = Size(512, (oldSize.height * 512 / oldSize.width).clamp(1.0, 512.0));
   }
   crop.addOption(
     ScaleOption(
-      newSize.width.toInt(),
-      newSize.height.toInt(),
+      newSize.width.round().clamp(1, 512),
+      newSize.height.round().clamp(1, 512),
     ),
   );
   crop.outputFormat = const OutputFormat.png(); // Ensure the format supports transparency
