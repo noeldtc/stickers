@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_editor/image_editor.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:stickers/src/fonts_api/font_file.dart';
 
 enum FontType { bundled, custom, googleFont }
 
@@ -14,11 +15,7 @@ enum FontType { bundled, custom, googleFont }
 Future<String?> _registerBundledFont(String family, Directory fontsDir) async {
   if (family == "sans-serif" || family == "monospace") return null;
   File fontFile = File("${fontsDir.path}$family.ttf");
-  if (!await fontFile.exists()) {
-    debugPrint("Copying file to ${fontFile.path}");
-    await fontFile.create();
-    await fontFile.writeAsBytes((await rootBundle.load("assets/fonts/$family.ttf")).buffer.asInt8List());
-  }
+  await asegurarFuente(fontFile, () => rootBundle.load("assets/fonts/$family.ttf"));
   final registeredName = await FontManager.registerFont(fontFile, family);
   if (registeredName != family) {
     throw Exception("Registered Name and font name do not match!\n$registeredName != $family!");

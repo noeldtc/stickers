@@ -70,6 +70,14 @@ flutter:
     - assets/fonts/OFL.txt
     - assets/transparent.webp
   fonts:
+    - family: Manrope
+      fonts:
+        - asset: assets/fonts/Manrope-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Manrope-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/Manrope-ExtraBold.ttf
+          weight: 800
     - family: Passions Conflict
       fonts:
         - asset: assets/fonts/Passions Conflict.ttf

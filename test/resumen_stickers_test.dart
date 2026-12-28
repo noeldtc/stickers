@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stickers/src/widgets/sticker_pack_preview_card.dart';
+import 'package:stickers/src/widgets/pack_pile.dart';
 
 void main() {
   test('resumenStickers', () {

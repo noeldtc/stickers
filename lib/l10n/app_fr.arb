@@ -144,5 +144,10 @@
   "qualityCustom": "Personnalisé",
   "qualityLevel": "Qualité",
   "qualityFps": "Images par seconde",
-  "qualityEffort": "Effort de compression"
+  "qualityEffort": "Effort de compression",
+  "yourPacks": "tes packs",
+  "pasteNewSticker": "Coller un nouveau sticker",
+  "pasteInPack": "Coller dans {pack}",
+  "duplicate": "Dupliquer",
+  "@pasteInPack": {"placeholders": {"pack": {"type": "String"}}}
 }

@@ -562,6 +562,7 @@ class ColorButton extends StatelessWidget {
   final bool active;
 
   final double? size;
+  final bool round;
 
   const ColorButton(
     this.color, {
@@ -569,6 +570,7 @@ class ColorButton extends StatelessWidget {
     this.onTap,
     required this.active,
     this.size,
+    this.round = false,
   });
 
   @override
@@ -581,7 +583,7 @@ class ColorButton extends StatelessWidget {
           height: size ?? 23,
           width: size ?? 23,
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(5),
+            borderRadius: BorderRadius.circular(round ? 100 : 5),
             color: color,
             border: Border.all(
               color: (active && color != Colors.transparent)

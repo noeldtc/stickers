@@ -1,16 +1,20 @@
-import 'package:stickers/src/telemetry/telemetry.dart';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:stickers/generated/intl/app_localizations.dart';
-import 'package:stickers/src/constants.dart';
 import 'package:stickers/src/data/load_store.dart';
 import 'package:stickers/src/dialogs/create_pack_dialog.dart';
 import 'package:stickers/src/dialogs/error_dialog.dart';
 import 'package:stickers/src/globals.dart';
-import 'package:stickers/src/pages/default_page.dart';
-import 'package:stickers/src/widgets/sticker_pack_preview_card.dart';
+import 'package:stickers/src/pages/select_pack_page.dart';
+import 'package:stickers/src/pages/sticker_pack_page.dart';
+import 'package:stickers/src/telemetry/telemetry.dart';
+import 'package:stickers/src/widgets/new_pack_tile.dart';
+import 'package:stickers/src/widgets/pack_actions.dart';
+import 'package:stickers/src/widgets/pack_pile.dart';
+import 'package:stickers/src/widgets/pegatina.dart';
 
 class StickerPacksPage extends StatefulWidget {
   const StickerPacksPage({super.key});
@@ -35,101 +39,118 @@ class StickerPacksPageState extends State<StickerPacksPage> {
 
   @override
   Widget build(BuildContext context) {
-    return DefaultSliverActivity(
-      actions: [
-        IconButton(
-          tooltip: AppLocalizations.of(context)!.settings,
-          onPressed: () {
-            Telemetry.tap('packs.settings');
-            Navigator.of(context).pushNamed("/settings");
-          },
-          icon: const Icon(Icons.settings),
-        )
-      ],
-      fab: Row(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          FloatingActionButton(
-            tooltip: AppLocalizations.of(context)!.import,
-            onPressed: () async {
-              Telemetry.tap('packs.import');
-              FilePickerResult? result = await FilePicker.platform.pickFiles(
-                  type: FileType.any,
-                  allowMultiple: true,
-                  dialogTitle: AppLocalizations.of(context)!.selectPack);
-              if (result == null) return;
-              for (final f in result.files) {
-                try {
-                  await importPack(File(f.path!));
-                  setState(() {});
-                } catch (e, st) {
-                  Telemetry.error('ImportPack', 'No se pudo importar el pack', e, st);
-                  if (!context.mounted) return;
-                  showDialog(
-                      context: context,
-                      builder: (context) => ErrorDialog(
-                          title: AppLocalizations.of(context)!.couldntImportPack,
-                          message: AppLocalizations.of(context)!.checkPack));
-                }
-              }
-              setState(() {});
-            },
-            mini: true,
-            child: const Icon(Icons.upload_file),
-          ),
-          SizedBox(
-            width: 8,
-          ),
-          FloatingActionButton.extended(
-            backgroundColor: Theme.of(context).colorScheme.primary,
+    final l = AppLocalizations.of(context)!;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(l.yourPacks),
+        actions: [
+          IconButton.filledTonal(tooltip: l.import, onPressed: _importar, icon: const Icon(Icons.upload_file)),
+          IconButton.filledTonal(
+            tooltip: l.settings,
             onPressed: () {
-              Telemetry.tap('packs.create');
-              showDialog(context: context, builder: (_) => CreatePackDialog(packs)).then(
-                (_) => setState(() {
-                  savePacks(packs);
-                }),
-              );
+              Telemetry.tap('packs.settings');
+              Navigator.of(context).pushNamed("/settings");
             },
-            icon: Icon(
-              Icons.add,
-              color: Theme.of(context).colorScheme.onPrimary,
-            ),
-            label: Text(
-              AppLocalizations.of(context)!.createPack,
-              style: TextStyle(color: Theme.of(context).colorScheme.onPrimary),
-            ),
+            icon: const Icon(Icons.settings),
           ),
+          const SizedBox(width: 8),
         ],
       ),
-      title: AppLocalizations.of(context)?.pTitle ?? localizationUnavailable,
-      child: packs.isEmpty
-          ? Padding(
-              padding: const EdgeInsets.fromLTRB(8, 36, 8, 0),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.start,
-                children: [
-                  Text(
-                    AppLocalizations.of(context)!.noPacks,
-                    style: Theme.of(context).textTheme.bodyLarge,
-                  ),
-                  Opacity(
-                    opacity: .8,
-                    child: Text(
-                      AppLocalizations.of(context)!.clickOnTheBottomRightToAddAStickerPack,
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                ],
+      body: MesaPunteada(
+        child: SafeArea(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (packs.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Text(l.noPacks, textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium),
+                ),
+              Expanded(
+                child: GridView.builder(
+                  padding: const EdgeInsets.all(16),
+                  gridDelegate: rejillaDeMontones(context),
+                  itemCount: packs.length + 1,
+                  itemBuilder: (context, index) {
+                    if (index == packs.length) return NewPackTile(onTap: _crearPack);
+                    final pack = packs[index];
+                    return PackPile(
+                      pack,
+                      key: ValueKey(pack.id),
+                      index: index,
+                      onTap: () async {
+                        await Navigator.of(context).pushNamed(StickerPackPage.routeName, arguments: pack);
+                        update();
+                      },
+                      onLongPress: () => menuDePack(context, pack, update),
+                    );
+                  },
+                ),
               ),
-            )
-          : ListView.separated(
-              separatorBuilder: (context, index) => Container(),
-              itemBuilder: (context, index) => StickerPackPreviewCard(packs[index], () {
-                setState(() {});
-              }),
-              itemCount: packs.length,
-            ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                child: FilledButton.icon(
+                  onPressed: _nuevoSticker,
+                  icon: const Icon(Icons.add),
+                  label: Text(l.pasteNewSticker),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
+  }
+
+  /// Elegir primero la imagen (o vídeo) y después el pack donde se pega.
+  Future<void> _nuevoSticker() async {
+    Telemetry.tap('packs.new_sticker');
+    try {
+      final media = await ImagePicker().pickMedia();
+      if (media == null || !mounted) return;
+      await Navigator.of(context).push(MaterialPageRoute<void>(
+        settings: const RouteSettings(name: SelectPackPage.routeName),
+        builder: (_) => SelectPackPage(media.path),
+      ));
+      update();
+    } on Exception catch (e, st) {
+      Telemetry.error('PacksPage', 'No se pudo abrir el archivo', e, st);
+      if (!mounted) return;
+      showDialog(
+        context: context,
+        builder: (context) =>
+            ErrorDialog(title: AppLocalizations.of(context)!.couldntLoadMedia, message: e.toString()),
+      );
+    }
+  }
+
+  void _crearPack() {
+    Telemetry.tap('packs.create');
+    showDialog(context: context, builder: (_) => CreatePackDialog(packs)).then((_) {
+      savePacks(packs);
+      update();
+    });
+  }
+
+  Future<void> _importar() async {
+    Telemetry.tap('packs.import');
+    final result = await FilePicker.platform.pickFiles(
+        type: FileType.any, allowMultiple: true, dialogTitle: AppLocalizations.of(context)!.selectPack);
+    if (result == null) return;
+    for (final f in result.files) {
+      try {
+        await importPack(File(f.path!));
+        update();
+      } catch (e, st) {
+        Telemetry.error('ImportPack', 'No se pudo importar el pack', e, st);
+        if (!mounted) return;
+        showDialog(
+            context: context,
+            builder: (context) => ErrorDialog(
+                title: AppLocalizations.of(context)!.couldntImportPack,
+                message: AppLocalizations.of(context)!.checkPack));
+      }
+    }
+    update();
   }
 }

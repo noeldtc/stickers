@@ -144,5 +144,10 @@
     "qualityCustom": "Benutzerdefiniert",
     "qualityLevel": "Qualität",
     "qualityFps": "Bilder pro Sekunde",
-    "qualityEffort": "Kompressionsaufwand"
+    "qualityEffort": "Kompressionsaufwand",
+  "yourPacks": "deine Pakete",
+  "pasteNewSticker": "Neuen Sticker aufkleben",
+  "pasteInPack": "In {pack} aufkleben",
+  "duplicate": "Duplizieren",
+  "@pasteInPack": {"placeholders": {"pack": {"type": "String"}}}
 }
