@@ -25,7 +25,9 @@ import 'package:stickers/src/video/overlay_encode.dart';
 import 'package:stickers/src/video/quality_profile.dart';
 import 'package:stickers/src/widgets/quality_selector.dart';
 import 'package:stickers/src/widgets/draw_layer.dart';
+import 'package:stickers/src/widgets/pegatina.dart';
 import 'package:stickers/src/widgets/text_layer.dart';
+import 'package:stickers/src/widgets/tool_tag.dart';
 import 'package:vector_math/vector_math_64.dart' hide Colors;
 import 'package:video_player/video_player.dart';
 
@@ -63,7 +65,6 @@ class _EditPageState extends State<EditPage> {
   Color? _pickedColor;
   final Curve _curve = Curves.ease;
   final List<UndoEntry> _undo = [];
-  final double maxWidth = 200;
   String? _message;
   double? _exportProgress;
 
@@ -133,166 +134,27 @@ class _EditPageState extends State<EditPage> {
         resizeToAvoidBottomInset: false,
         appBar: AppBar(
           title: Text(AppLocalizations.of(context)!.editYourSticker),
+          actions: [
+            IconButton.filledTonal(
+              tooltip: AppLocalizations.of(context)!.undo,
+              onPressed: _canUndo ? _undoStroke : null,
+              icon: const Icon(Icons.undo),
+            ),
+            IconButton.filledTonal(
+              tooltip: AppLocalizations.of(context)!.redo,
+              onPressed: _undo.isEmpty ? null : _redoStroke,
+              icon: const Icon(Icons.redo),
+            ),
+            const SizedBox(width: 8),
+          ],
         ),
         child: SafeArea(
-          child: LayoutBuilder(builder: (context, constraints) {
+          child: MesaPunteada(
+            child: LayoutBuilder(builder: (context, constraints) {
+            final l = AppLocalizations.of(context)!;
             final isHorizontal = constraints.maxWidth > constraints.maxHeight;
-            final double buttonSize = isHorizontal
-                ? (min(constraints.maxHeight - 48, 500 - 12)) / (colors.length / 2).ceil()
-                : min(constraints.maxWidth - 48, 500) / (colors.length / 2).ceil();
 
-            final colorButtons = AnimatedCrossFade(
-                sizeCurve: _curve,
-                firstCurve: _curve,
-                secondCurve: _curve,
-                firstChild: Container(),
-                secondChild: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: colors.getRange(0, (colors.length / 2).floor()).map((c) {
-                        return ColorButton(
-                          c,
-                          size: buttonSize,
-                          onTap: () => _setColor(c),
-                          active: c == _brushColor,
-                        );
-                      }).toList(),
-                    ),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: colors
-                          .getRange((colors.length / 2).floor(), colors.length)
-                          .map((c) => ColorButton(
-                                c,
-                                size: buttonSize,
-                                onTap: () => _setColor(c),
-                                active: c == _brushColor,
-                              ))
-                          .toList(),
-                    ),
-                    SizedBox(
-                      height: 10,
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                      child: Row(
-                        children: [
-                          Container(
-                            decoration: BoxDecoration(color: _brushColor, borderRadius: BorderRadius.circular(10)),
-                            height: 7,
-                            width: 7,
-                          ),
-                          Expanded(
-                            child: Slider(
-                                activeColor: _brushColor,
-                                min: 7,
-                                max: 150,
-                                value: _brushSize,
-                                onChanged: (value) {
-                                  setState(() {
-                                    _brushSize = value;
-                                  });
-                                }),
-                          ),
-                          Container(
-                            decoration: BoxDecoration(color: _brushColor, borderRadius: BorderRadius.circular(25)),
-                            height: 25,
-                            width: 25,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                crossFadeState: _drawing ? CrossFadeState.showSecond : CrossFadeState.showFirst,
-                duration: Duration(milliseconds: 200));
-
-            final drawButton = AnimatedCrossFade(
-                firstChild: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    FilledButton.tonalIcon(
-                      onPressed: () {
-                        Telemetry.tap('editor.draw');
-                        setState(() {
-                          _drawing = true;
-                        });
-                      },
-                      label: Text(AppLocalizations.of(context)!.draw),
-                      icon: Icon(Icons.draw),
-                    ),
-                  ],
-                ),
-                secondChild: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Theme(
-                      data: ThemeData(
-                        colorScheme:
-                            ColorScheme.fromSeed(seedColor: Colors.green, brightness: Theme.of(context).brightness),
-                      ),
-                      child: FilledButton.icon(
-                        onPressed: () {
-                          Telemetry.tap('editor.draw_done');
-                          setState(() {
-                            _drawing = false;
-                          });
-                        },
-                        label: Text(AppLocalizations.of(context)!.done),
-                        icon: Icon(Icons.check),
-                      ),
-                    ),
-                  ],
-                ),
-                crossFadeState: _drawing ? CrossFadeState.showSecond : CrossFadeState.showFirst,
-                duration: Duration(milliseconds: 200));
-
-            var editButtons = Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Expanded(
-                    child: FilledButton.tonalIcon(
-                      onPressed: () {
-                        Telemetry.tap('editor.add_text');
-                        _drawing = false;
-                        EditorText text = EditorText(
-                          outlineWidth: 10,
-                          outlineColor: Colors.transparent,
-                          text: "",
-                          transform: Matrix4.identity(),
-                          fontSize: 40,
-                          textColor: Colors.white,
-                        );
-                        _texts.add(text);
-                        _layers.add(TextLayer(
-                          text,
-                          rbKey: _rbKey,
-                          onDelete: (layer) {
-                            _layers.remove(layer);
-                            if (_currentTextLayer == layer) _currentTextLayer = null;
-                            setState(() {});
-                          },
-                        ));
-
-                        setState(() {});
-                      },
-                      label: Text(AppLocalizations.of(context)!.addText),
-                      icon: Icon(Icons.format_size),
-                    ),
-                  ),
-                  SizedBox(width: 12),
-                  Expanded(
-                    child: drawButton,
-                  ),
-                ],
-              ),
-            );
-
-            final imageDisplay = Container(
+            final canvas = Container(
               decoration: BoxDecoration(borderRadius: BorderRadius.circular(24)),
               clipBehavior: Clip.antiAlias,
               child: RepaintBoundary(
@@ -311,6 +173,10 @@ class _EditPageState extends State<EditPage> {
                             if (imageSize != size) {
                               imageSize = size;
                               scaleFactor = size.width / 512;
+                              // Al girar cambia el lienzo: las capas de dibujo ya creadas se reescalan con él.
+                              for (final layer in _layers.whereType<DrawLayer>()) {
+                                layer.painter.scaleFactor = scaleFactor;
+                              }
                               if (size.aspectRatio != 1) {
                                 // That should never happen
                                 print("Aspect ratio of sticker should be 1");
@@ -389,54 +255,9 @@ class _EditPageState extends State<EditPage> {
               ),
             );
 
-            final undoButtons = AnimatedCrossFade(
-              sizeCurve: _curve,
-              firstCurve: _curve,
-              secondCurve: _curve,
-              firstChild: Container(),
-              secondChild: Padding(
-                padding: isHorizontal ? EdgeInsets.zero : EdgeInsets.only(top: 12),
-                child: Row(children: [
-                  Expanded(
-                    child: FilledButton.tonalIcon(
-                      onPressed: _layers
-                              .whereType<DrawLayer>()
-                              .where((layer) => layer.painter.strokes.isNotEmpty)
-                              .isEmpty
-                          ? null
-                          : () {
-                              Telemetry.tap('editor.undo');
-                              final layer =
-                                  _layers.whereType<DrawLayer>().lastWhere((layer) => layer.painter.strokes.isNotEmpty);
-                              _undo.add(UndoEntry(layer.painter.strokes.removeLast(), layer.painter));
-                              setState(() {});
-                            },
-                      label: Text(AppLocalizations.of(context)!.undo),
-                      icon: Icon(Icons.undo),
-                    ),
-                  ),
-                  SizedBox(
-                    width: 12,
-                  ),
-                  Expanded(
-                    child: FilledButton.tonalIcon(
-                      onPressed: _undo.isEmpty
-                          ? null
-                          : () {
-                              Telemetry.tap('editor.redo');
-                              setState(() {
-                                final entry = _undo.removeLast();
-                                entry.painter.strokes.add(entry.stroke);
-                              });
-                            },
-                      label: Text(AppLocalizations.of(context)!.redo),
-                      icon: Icon(Icons.redo),
-                    ),
-                  ),
-                ]),
-              ),
-              crossFadeState: _drawing ? CrossFadeState.showSecond : CrossFadeState.showFirst,
-              duration: Duration(milliseconds: 200),
+            // El troquel va fuera del RepaintBoundary: no forma parte del sticker.
+            final imageDisplay = Center(
+              child: AspectRatio(aspectRatio: 1, child: MarcoTroquel(border: 8, child: canvas)),
             );
 
             final qualitySelector = QualitySelector(
@@ -450,82 +271,171 @@ class _EditPageState extends State<EditPage> {
               },
             );
 
-            var doneButton = FilledButton.icon(
-              icon: Icon(Icons.done),
-              onPressed: _exporting
-                  ? null
-                  : () async {
-                      await onDone(context);
-                    },
-              label: Text(AppLocalizations.of(context)!.addToPack),
-            );
-            if (isHorizontal) {
-              final double halfWidth = min(constraints.maxHeight - 16, min(500, constraints.maxWidth / 2 - 16));
-              return Padding(
-                padding: const EdgeInsets.all(8.0),
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(maxWidth: 1024),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        ConstrainedBox(
-                          constraints: BoxConstraints(maxWidth: halfWidth),
-                          child: imageDisplay,
+            final tray = Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surfaceContainer,
+                borderRadius: BorderRadius.circular(28),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                          child: ToolTag(
+                              icon: Icons.format_size, label: l.addText, angle: -.04, onTap: _addText)),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: ToolTag(
+                          icon: _drawing ? Icons.check : Icons.draw,
+                          label: _drawing ? l.done : l.draw,
+                          selected: _drawing,
+                          angle: .03,
+                          onTap: _toggleDrawing,
                         ),
-                        SizedBox(
-                          width: 12,
-                        ),
-                        ConstrainedBox(
-                          constraints: BoxConstraints(maxWidth: halfWidth),
-                          child: AspectRatio(
-                            aspectRatio: 1,
-                            child: SingleChildScrollView(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  editButtons,
-                                  colorButtons,
-                                  undoButtons,
-                                  if (_drawing) SizedBox(height: 12),
-                                  qualitySelector,
-                                  doneButton,
-                                ],
-                              ),
-                            ),
-                          ),
-                        )
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
+                  AnimatedSize(
+                    duration: const Duration(milliseconds: 200),
+                    curve: _curve,
+                    alignment: Alignment.topCenter,
+                    child: _drawing ? _brushControls() : qualitySelector,
+                  ),
+                ],
+              ),
+            );
+
+            final doneButton = FilledButton.icon(
+              icon: const Icon(Icons.check),
+              onPressed: _exporting ? null : () async => onDone(context),
+              label: Text(l.pasteInPack(widget.pack.title), maxLines: 1, overflow: TextOverflow.ellipsis),
+            );
+
+            final controls = Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Flexible(child: SingleChildScrollView(child: tray)),
+                const SizedBox(height: 12),
+                doneButton,
+              ],
+            );
+
+            if (isHorizontal) {
+              return Padding(
+                padding: const EdgeInsets.all(12),
+                child: Row(
+                  children: [
+                    Expanded(child: imageDisplay),
+                    const SizedBox(width: 12),
+                    Expanded(child: Center(child: controls)),
+                  ],
                 ),
               );
             }
             return Padding(
-              padding: const EdgeInsets.all(12.0),
-              child: Center(
-                child: SingleChildScrollView(
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(maxWidth: 512),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        editButtons,
-                        colorButtons,
-                        imageDisplay,
-                        undoButtons,
-                        SizedBox(height: 12),
-                        qualitySelector,
-                        doneButton,
-                      ],
-                    ),
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: imageDisplay),
+                  const SizedBox(height: 12),
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxHeight: constraints.maxHeight * .5),
+                    child: controls,
                   ),
-                ),
+                ],
               ),
             );
-          }),
+            }),
+          ),
         ),
+      ),
+    );
+  }
+
+  bool get _canUndo => _layers.whereType<DrawLayer>().any((layer) => layer.painter.strokes.isNotEmpty);
+
+  void _undoStroke() {
+    Telemetry.tap('editor.undo');
+    final layer = _layers.whereType<DrawLayer>().lastWhere((layer) => layer.painter.strokes.isNotEmpty);
+    _undo.add(UndoEntry(layer.painter.strokes.removeLast(), layer.painter));
+    setState(() {});
+  }
+
+  void _redoStroke() {
+    Telemetry.tap('editor.redo');
+    setState(() {
+      final entry = _undo.removeLast();
+      entry.painter.strokes.add(entry.stroke);
+    });
+  }
+
+  void _toggleDrawing() {
+    Telemetry.tap(_drawing ? 'editor.draw_done' : 'editor.draw');
+    setState(() => _drawing = !_drawing);
+  }
+
+  void _addText() {
+    Telemetry.tap('editor.add_text');
+    _drawing = false;
+    final text = EditorText(
+      outlineWidth: 10,
+      outlineColor: Colors.transparent,
+      text: "",
+      transform: Matrix4.identity(),
+      fontSize: 40,
+      textColor: Colors.white,
+    );
+    _texts.add(text);
+    _layers.add(TextLayer(
+      text,
+      rbKey: _rbKey,
+      onDelete: (layer) {
+        _layers.remove(layer);
+        if (_currentTextLayer == layer) _currentTextLayer = null;
+        setState(() {});
+      },
+    ));
+    setState(() {});
+  }
+
+  /// Colores y grosor del pincel, dentro de la bandeja.
+  Widget _brushControls() {
+    Widget punto(double lado) =>
+        Container(width: lado, height: lado, decoration: BoxDecoration(color: _brushColor, shape: BoxShape.circle));
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Column(
+        children: [
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (final c in colors)
+                  ColorButton(c, size: 44, round: true, onTap: () => _setColor(c), active: c == _brushColor),
+              ],
+            ),
+          ),
+          Row(
+            children: [
+              punto(7),
+              Expanded(
+                child: Slider(
+                  activeColor: _brushColor,
+                  min: 7,
+                  max: 150,
+                  value: _brushSize,
+                  onChanged: (value) => setState(() => _brushSize = value),
+                ),
+              ),
+              punto(25),
+            ],
+          ),
+        ],
       ),
     );
   }

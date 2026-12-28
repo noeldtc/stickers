@@ -147,5 +147,10 @@
   "qualityCustom": "Свой",
   "qualityLevel": "Качество",
   "qualityFps": "Кадров в секунду",
-  "qualityEffort": "Степень сжатия"
+  "qualityEffort": "Степень сжатия",
+  "yourPacks": "твои наборы",
+  "pasteNewSticker": "Наклеить новый стикер",
+  "pasteInPack": "Наклеить в «{pack}»",
+  "duplicate": "Дублировать",
+  "@pasteInPack": {"placeholders": {"pack": {"type": "String"}}}
 }
