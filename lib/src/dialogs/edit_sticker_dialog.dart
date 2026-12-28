@@ -29,11 +29,16 @@ class _EditStickerDialogState extends State<EditStickerDialog> {
   @override
   void initState() {
     super.initState();
-    controller.text = widget.pack.stickers[widget.index].emojis.join();
+    if (widget.index >= 0 && widget.index < widget.pack.stickers.length) {
+      controller.text = widget.pack.stickers[widget.index].emojis.join();
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    if (widget.index < 0 || widget.index >= widget.pack.stickers.length) {
+      return const SizedBox.shrink();
+    }
     return AlertDialog(
       content: SingleChildScrollView(
         child: Column(
@@ -126,9 +131,17 @@ class _EditStickerDialogState extends State<EditStickerDialog> {
                             final ok = await showDialog<bool>(
                                 context: context, builder: (_) => const ConfirmarBorradoStickerDialog());
                             if (ok != true || !context.mounted) return;
+                            if (widget.index < 0 || widget.index >= widget.pack.stickers.length) {
+                              Navigator.of(context).pop();
+                              return;
+                            }
+                            final source = widget.pack.stickers[widget.index].source;
                             Navigator.of(context).pop();
-                            File(widget.pack.stickers[widget.index].source).delete();
-                            widget.pack.stickers.removeAt(widget.index);
+                            File(source).delete();
+                            if (widget.index < widget.pack.stickers.length &&
+                                widget.pack.stickers[widget.index].source == source) {
+                              widget.pack.stickers.removeAt(widget.index);
+                            }
                             widget.pack.onEdit();
                           },
                           child: Text(
