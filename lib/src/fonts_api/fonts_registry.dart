@@ -216,18 +216,17 @@ class FontsRegistry {
   }
 
   static double? sizeMultiplier(String fontName) {
-    if (!_init) throw Exception("Fonts registry not initalized yet!");
+    if (!_init) return null;
     return _entries[fontName]?.sizeMultiplier;
   }
 
   static FontsRegistryEntry? get(String fontName) {
-    if (!_init) throw Exception("Fonts registry not initalized yet!");
+    if (!_init) return null;
     return _entries[fontName];
   }
 
   static bool contains(String fontName) {
-    if (!_init) throw Exception("Fonts registry not initalized yet!");
-
+    if (!_init) return false;
     return _entries.containsKey(fontName);
   }
 
