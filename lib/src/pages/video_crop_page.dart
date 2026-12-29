@@ -8,15 +8,12 @@ import 'package:flutter/services.dart';
 import 'package:stickers/generated/intl/app_localizations.dart';
 import 'package:stickers/src/checker_painter.dart';
 import 'package:stickers/src/constants.dart';
-import 'package:stickers/src/data/load_store.dart';
 import 'package:stickers/src/data/sticker_pack.dart';
 import 'package:stickers/src/dialogs/error_dialog.dart';
-import 'package:stickers/src/globals.dart';
 import 'package:stickers/src/pages/crop_page.dart';
 import 'package:stickers/src/pages/default_page.dart';
 import 'package:stickers/src/video/common.dart';
 import 'package:stickers/src/video/crop_scale.dart';
-import 'package:stickers/src/video/frame_extractor.dart';
 import 'package:video_player/video_player.dart';
 
 class VideoCropPage extends StatefulWidget {
@@ -121,72 +118,6 @@ class _VideoCropPageState extends State<VideoCropPage> with TickerProviderStateM
     Telemetry.tap('video.speed', {'detail': nextSpeed});
   }
 
-  Future<void> _captureFrameAsStatic() async {
-    if (!_ready || _exporting) return;
-    Telemetry.tap('video.frame');
-    _controller.pause();
-    setState(() {});
-
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => const Center(child: CircularProgressIndicator()),
-    );
-
-    try {
-      final framePath = await extractVideoFrame(
-        widget.imagePath,
-        _controller.value.position,
-      );
-      if (!mounted) return;
-      Navigator.of(context, rootNavigator: true).pop(); // dismiss loading
-
-      // Target pack must be a static pack
-      var targetPack = widget.pack;
-      if (widget.pack.animated) {
-        final existing = packs.where((p) => !p.animated && p.stickers.length < 30).firstOrNull;
-        if (existing != null) {
-          targetPack = existing;
-        } else {
-          targetPack = StickerPack(
-            settingsController.defaultTitle,
-            settingsController.defaultAuthor,
-            "pack_${DateTime.now().millisecondsSinceEpoch}",
-            [],
-            "0",
-            false,
-          );
-          packs.add(targetPack);
-          savePacks(packs);
-        }
-      }
-
-      final index = targetPack.stickers.length;
-      if (!mounted) return;
-      Navigator.of(context).pushNamed(
-        "/crop",
-        arguments: EditArguments(
-          pack: targetPack,
-          index: index,
-          mediaPath: framePath,
-          type: MediaType.picture,
-        ),
-      );
-    } catch (e, st) {
-      Telemetry.error('VideoTrim', 'No se pudo capturar el fotograma', e, st);
-      if (mounted) {
-        Navigator.of(context, rootNavigator: true).pop();
-        showDialog(
-          context: context,
-          builder: (ctx) => ErrorDialog(
-            title: "Error al capturar fotograma",
-            message: e.toString(),
-          ),
-        );
-      }
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -195,13 +126,6 @@ class _VideoCropPageState extends State<VideoCropPage> with TickerProviderStateM
     return DefaultActivity(
       appBar: AppBar(
         title: Text(l10n.trimVideo),
-        actions: [
-          IconButton(
-            tooltip: "Capturar fotograma estático",
-            icon: const Icon(Icons.camera_alt),
-            onPressed: _ready && !_exporting ? _captureFrameAsStatic : null,
-          ),
-        ],
       ),
       child: SafeArea(
         child: Column(
@@ -389,14 +313,6 @@ class _VideoCropPageState extends State<VideoCropPage> with TickerProviderStateM
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
                   child: Row(
                     children: [
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: _ready && !_exporting ? _captureFrameAsStatic : null,
-                          icon: const Icon(Icons.camera_alt_outlined),
-                          label: const Text("Fotograma fijo"),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
                       Expanded(
                         flex: 2,
                         child: FilledButton(

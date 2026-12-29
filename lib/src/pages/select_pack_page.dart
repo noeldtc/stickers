@@ -3,6 +3,7 @@ import 'package:stickers/generated/intl/app_localizations.dart';
 import 'package:stickers/src/data/load_store.dart';
 import 'package:stickers/src/dialogs/create_pack_dialog.dart';
 import 'package:stickers/src/globals.dart';
+import 'package:stickers/src/media_kind.dart';
 import 'package:stickers/src/media_router.dart';
 import 'package:stickers/src/pages/crop_page.dart';
 import 'package:stickers/src/telemetry/telemetry.dart';
@@ -23,6 +24,16 @@ class SelectPackPage extends StatefulWidget {
 }
 
 class _SelectPackPageState extends State<SelectPackPage> {
+  MediaKind? _kind;
+
+  @override
+  void initState() {
+    super.initState();
+    detectMediaKind(widget.mediaPath).then((kind) {
+      if (mounted) setState(() => _kind = kind);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -36,11 +47,19 @@ class _SelectPackPageState extends State<SelectPackPage> {
             itemBuilder: (context, index) {
               if (index == packs.length) return NewPackTile(onTap: _crearPack);
               final pack = packs[index];
-              // Un pack de otro tipo sirve: el enrutador de medios ofrece uno del tipo correcto.
-              final lleno = pack.stickers.length >= 30;
-              return Opacity(
-                opacity: lleno ? .4 : 1,
-                child: PackPile(pack, index: index, onTap: lleno ? null : () => _elegir(index)),
+              final kind = _kind;
+              final bloqueado = pack.stickers.length >= 30 ||
+                  (kind != null && !packAcceptsMedia(animated: pack.animated, kind: kind));
+              return Stack(
+                fit: StackFit.expand,
+                children: [
+                  Opacity(
+                    opacity: bloqueado ? .35 : 1,
+                    child: PackPile(pack,
+                        index: index, onTap: bloqueado || kind == null ? null : () => _elegir(index)),
+                  ),
+                  if (bloqueado) const IgnorePointer(child: Center(child: Icon(Icons.lock, size: 40))),
+                ],
               );
             },
           ),
@@ -51,7 +70,8 @@ class _SelectPackPageState extends State<SelectPackPage> {
 
   void _crearPack() {
     Telemetry.tap('select_pack.create');
-    showDialog(context: context, builder: (_) => CreatePackDialog(packs)).then((_) {
+    final animated = _kind == null ? null : _kind != MediaKind.image;
+    showDialog(context: context, builder: (_) => CreatePackDialog(packs, animated: animated)).then((_) {
       savePacks(packs);
       if (mounted) setState(() {});
     });

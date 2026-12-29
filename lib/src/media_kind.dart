@@ -26,6 +26,10 @@ const _imageBrands = {'heic', 'heix', 'heim', 'heis', 'mif1', 'msf1', 'avif', 'a
 
 String _ascii(Uint8List b, int start, int end) => String.fromCharCodes(b.sublist(min(start, b.length), min(end, b.length)));
 
+/// Still pictures only fit static packs; videos and animations only fit animated ones.
+bool packAcceptsMedia({required bool animated, required MediaKind kind}) =>
+    kind != MediaKind.unknown && animated == (kind != MediaKind.image);
+
 /// Sniffs the file content (falling back to the extension) to decide how it must be handled.
 Future<MediaKind> detectMediaKind(String path) async {
   final Uint8List head;
