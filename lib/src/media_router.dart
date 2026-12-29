@@ -4,11 +4,9 @@ import 'package:stickers/generated/intl/app_localizations.dart';
 import 'package:stickers/src/data/load_store.dart';
 import 'package:stickers/src/data/sticker_pack.dart';
 import 'package:stickers/src/dialogs/error_dialog.dart';
-import 'package:stickers/src/dialogs/select_sticker_type_dialog.dart';
 import 'package:stickers/src/globals.dart';
 import 'package:stickers/src/media_kind.dart';
 import 'package:stickers/src/pages/crop_page.dart';
-import 'package:stickers/src/video/frame_extractor.dart';
 import 'package:stickers/src/video/frames_to_video.dart';
 
 /// Turns any image, GIF or video into a sticker, whatever the pack it was picked for.
@@ -33,22 +31,7 @@ Future<StickerPack?> addMediaToPack(BuildContext context, StickerPack pack, Stri
     return null;
   }
 
-  bool wantAnimated = kind != MediaKind.image;
-
-  // If the media is animated/video and user is in a static pack (or wants to configure),
-  // offer the choice to create an animated sticker in an animated pack OR extract a static frame
-  if (kind != MediaKind.image && !pack.animated) {
-    final choice = await showStickerTypeChoiceDialog(
-      context,
-      isVideo: kind == MediaKind.video,
-      currentPackTitle: pack.title,
-      isCurrentPackAnimated: pack.animated,
-    );
-    if (choice == null || !context.mounted) return null;
-    if (choice == StickerCreationChoice.staticFrame) {
-      wantAnimated = false;
-    }
-  }
+  final wantAnimated = kind != MediaKind.image;
 
   var target = pack;
   var created = false;
@@ -85,7 +68,7 @@ Future<StickerPack?> addMediaToPack(BuildContext context, StickerPack pack, Stri
   }
 
   var mediaPath = path;
-  if (wantAnimated && kind == MediaKind.animatedImage) {
+  if (kind == MediaKind.animatedImage) {
     if (!context.mounted) return null;
     showDialog(
       context: context,
@@ -119,20 +102,6 @@ Future<StickerPack?> addMediaToPack(BuildContext context, StickerPack pack, Stri
     }
     if (!context.mounted) return null;
     Navigator.of(context, rootNavigator: true).pop();
-  } else if (!wantAnimated && kind == MediaKind.animatedImage) {
-    try {
-      mediaPath = await extractAnimatedImageFrame(path);
-    } catch (e, st) {
-      Telemetry.error('Media', 'No se pudo extraer el fotograma', e, st);
-      if (context.mounted) {
-        await showDialog(
-          context: context,
-          builder: (_) => ErrorDialog(title: l10n.conversionFailed, message: e.toString()),
-        );
-      }
-      _discardIfEmpty(target, created);
-      return null;
-    }
   }
 
   if (!context.mounted) return null;

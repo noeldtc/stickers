@@ -64,18 +64,24 @@ class StickersAppState extends State<StickersApp> {
     });
   }
 
-  SharedMedia? media;
-  TweetMedia? pending;
+  /// Abre el selector de pack. La ruta captura el medio: su constructor puede ejecutarse varias
+  /// veces y no debe consumir estado, o la pantalla desaparece al reconstruirse.
+  void _openSelectPack(String path, [MediaType type = MediaType.picture]) {
+    navigatorKey.currentState?.push(MaterialPageRoute<void>(
+      settings: const RouteSettings(name: SelectPackPage.routeName),
+      builder: (_) => SelectPackPage(path, type: type),
+    ));
+  }
 
   // Platform messages are asynchronous, so we initialize in an async method.
   Future<void> initPlatformState() async {
     final handler = ShareHandlerPlatform.instance;
-    media = await handler.getInitialSharedMedia();
-    if (media != null) {
+    final initial = await handler.getInitialSharedMedia();
+    if (initial != null) {
       debugPrint("Initial Media received");
-      final received = media!;
-      media = null;
-      await _processMedia(received);
+      // El navigator no existe hasta el primer fotograma.
+      await WidgetsBinding.instance.endOfFrame;
+      await _processMedia(initial);
       setState(() {});
       homeState?.setState(() {});
     }
@@ -150,16 +156,6 @@ class StickersAppState extends State<StickersApp> {
             return MaterialPageRoute<void>(
               settings: routeSettings,
               builder: (BuildContext context) {
-                if (pending != null) {
-                  final page = SelectPackPage(pending!.path, type: pending!.type);
-                  pending = null;
-                  return page;
-                }
-                if (media != null) {
-                  final page = SelectPackPage(media!.attachments!.first!.path);
-                  media = null;
-                  return page;
-                }
                 switch (routeSettings.name) {
                   case FontsManagerPage.routeName:
                     return FontsManagerPage();
@@ -213,9 +209,7 @@ class StickersAppState extends State<StickersApp> {
         Telemetry.event('shared_media', {'detail': 'tweet'});
         final tweetMedia = await Telemetry.measure('tweet_download', () => downloadTweetMedia(tweetId));
         navigatorKey.currentState?.pop();
-        pending = tweetMedia;
-        // Rebuild the home route so it resolves to the pack selection page.
-        navigatorKey.currentState?.pushNamedAndRemoveUntil('/', (route) => false);
+        _openSelectPack(tweetMedia.path, tweetMedia.type);
       } on Exception catch (e, st) {
         Telemetry.error('Tweet', 'No se pudo descargar el tuit', e, st);
         navigatorKey.currentState?.pop();
@@ -268,7 +262,6 @@ class StickersAppState extends State<StickersApp> {
       }
       return;
     }
-    this.media = media;
     // Quick mode only knows how to make static stickers; animated media goes through the pack selector.
     if (widget.settingsController.quickMode && kind == MediaKind.image) {
       Telemetry.measure('quick_add',
@@ -286,8 +279,9 @@ class StickersAppState extends State<StickersApp> {
           );
         }
       });
-      this.media = null;
+      return;
     }
+    _openSelectPack(media.attachments!.first!.path);
   }
 
   Future<void> _quickAdd(SharedMedia media, String defaultTitle, String defaultAuthor) async {
